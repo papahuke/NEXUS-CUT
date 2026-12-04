@@ -34,6 +34,7 @@ DEFAULT_WINDOWS = {
     "TRIPLEKILL":   (25, 6),
     "DOUBLEKILL":   (18, 5),
     "KILL":         (15, 4),
+    "ASSIST":       (15, 4),
     "FIRSTBLOOD":   (15, 4),
     "DEATH":        (15, 3),
     "STEAL":        (20, 5),
@@ -54,6 +55,8 @@ class Marker:
     wall_time: str            # ISO waktu lokal kejadian
     label: str = ""
     rec_offset: float | None = None   # detik dalam rekaman OBS (kalau OBS tersambung)
+    champ: str | None = None          # champion terkait (id Data Dragon, mis. "MonkeyKing"), kalau ada
+    champ_name: str | None = None     # nama tampil champion (mis. "Wukong")
 
     @property
     def wall(self) -> dt.datetime:
@@ -83,7 +86,8 @@ class Session:
             data = json.load(f)
         return cls(
             path=path,
-            markers=[Marker(**m) for m in data.get("markers", [])],
+            markers=[Marker(**{k: v for k, v in m.items() if k in Marker.__dataclass_fields__})
+                     for m in data.get("markers", [])],
             recording_start=data.get("recording_start"),
             video=data.get("video"),
             recordings=data.get("recordings", []),
@@ -162,18 +166,42 @@ def _same_name(a: str | None, me: str) -> bool:
     return a.split("#")[0].strip().lower() == me.split("#")[0].strip().lower()
 
 
+def _norm(name: str | None) -> str:
+    return (name or "").split("#")[0].strip().lower()
+
+
+def champion_map(players: list) -> dict:
+    """Nama pemain -> (id champion Data Dragon, nama champion) dari allPlayers API game."""
+    out = {}
+    for p in players:
+        raw = p.get("rawChampionName") or ""
+        key = raw.rsplit("_", 1)[-1] if raw.startswith("game_character_displayname_") else ""
+        disp = p.get("championName") or key
+        key = key or "".join(ch for ch in disp if ch.isalnum())
+        if not key:
+            continue
+        for n in (p.get("riotIdGameName"), p.get("riotId"), p.get("summonerName")):
+            if n:
+                out[_norm(n)] = (key, disp)
+    return out
+
+
 def classify_event(ev: dict, me: str, my_team_names: set[str], opts: dict,
-                   my_team: str | None = None) -> tuple[str, str] | None:
+                   my_team: str | None = None, champs: dict | None = None) -> tuple[str, str] | None:
     """Ubah 1 event API jadi (kind, label) kalau layak di-klip, selain itu None."""
+    champs = champs or {}
+
+    def nm(n):      # tampilkan nama champion kalau diketahui, bukan nama akun
+        return champs.get(_norm(n), (None, n))[1] or n or ""
     name = ev.get("EventName")
     killer = ev.get("KillerName")
     if name == "ChampionKill":
         if _same_name(killer, me) and opts.get("kills", True):
-            return "KILL", f"Kill {ev.get('VictimName', '')}"
+            return "KILL", f"Kill {nm(ev.get('VictimName', ''))}"
         if _same_name(ev.get("VictimName"), me) and opts.get("deaths", False):
-            return "DEATH", f"Mati oleh {killer}"
+            return "DEATH", f"Mati oleh {nm(killer)}"
         if opts.get("assists", False) and any(_same_name(a, me) for a in ev.get("Assisters", [])):
-            return "KILL", f"Assist ke {ev.get('VictimName', '')}"
+            return "ASSIST", f"Assist ke {nm(ev.get('VictimName', ''))}"
     elif name == "Multikill" and _same_name(killer, me):
         kind = MULTIKILL_NAMES.get(int(ev.get("KillStreak", 2)), "PENTAKILL")
         return kind, kind.title()
@@ -192,6 +220,17 @@ def classify_event(ev: dict, me: str, my_team_names: set[str], opts: dict,
                 or any(_same_name(acer, n) for n in my_team_names):
             return "ACE", "Ace"
     return None
+
+
+def event_champ(ev: dict, kind: str, me: str, champs: dict) -> tuple[str, str] | None:
+    """Champion yang paling pas ditampilkan untuk momen ini (korban, pembunuh, atau champion sendiri)."""
+    if kind in ("KILL", "ASSIST"):
+        who = ev.get("VictimName")
+    elif kind == "DEATH":
+        who = ev.get("KillerName")
+    else:
+        who = me
+    return champs.get(_norm(who))
 
 
 class LiveGameWatcher(threading.Thread):
@@ -243,6 +282,8 @@ class LiveGameWatcher(threading.Thread):
         team_names = {p.get("riotIdGameName") or p.get("summonerName", "") for p in players
                       if p.get("team") == my_team}
         events = data.get("events", {}).get("Events", [])
+        champs = champion_map(players)
+        self.champs = champs
         if me != getattr(self, "_me_logged", None):
             self._me_logged = me
             log.info("Pemain aktif: %r, tim %s, gameTime %.0f, %d event", me, my_team, game_time, len(events))
@@ -261,7 +302,7 @@ class LiveGameWatcher(threading.Thread):
             self._seen.add(eid)
             if first_poll:
                 continue   # jangan klip event lama sebelum app dibuka
-            res = classify_event(ev, me, team_names, self.opts, my_team)
+            res = classify_event(ev, me, team_names, self.opts, my_team, champs)
             log.info("Event %s %s -> %s", ev.get("EventName"),
                      {k: v for k, v in ev.items() if k in ("KillerName", "VictimName", "Recipient", "KillStreak", "Acer")}, res)
             if not res:
@@ -272,6 +313,8 @@ class LiveGameWatcher(threading.Thread):
             self.on_marker(Marker(
                 kind=kind, label=label, wall_time=wall.isoformat(timespec="milliseconds"),
                 rec_offset=None if rec_now is None else round(rec_now - lag, 2),
+                champ=(event_champ(ev, kind, me, champs) or (None, None))[0],
+                champ_name=(event_champ(ev, kind, me, champs) or (None, None))[1],
             ))
 
 
@@ -330,11 +373,13 @@ class ClipPlan:
     end: float
     kinds: list[str]
     labels: list[str]
+    times: list[float] = field(default_factory=list)   # detik momen di rekaman (urut sama dengan kinds)
+    champs: list = field(default_factory=list)          # (id, nama) champion per momen, atau None
 
     @property
     def name(self) -> str:
         order = ["PENTAKILL", "QUADRAKILL", "TRIPLEKILL", "STEAL", "ACE", "DOUBLEKILL",
-                 "BARON", "FIRSTBLOOD", "KILL", "DRAGON", "DEATH", "MANUAL"]
+                 "BARON", "FIRSTBLOOD", "KILL", "DRAGON", "ASSIST", "DEATH", "MANUAL"]
         best = min(self.kinds, key=lambda k: order.index(k) if k in order else 99)
         return best.lower()
 
@@ -362,7 +407,8 @@ def plan_clips(session: Session, rec_start: dt.datetime | None, duration: float 
                 continue
             e = min(e, duration)
         if e > s:
-            raw.append(ClipPlan(s, e, [m.kind], [m.label or m.kind]))
+            raw.append(ClipPlan(s, e, [m.kind], [m.label or m.kind], [t],
+                                [(m.champ, m.champ_name or m.champ) if m.champ else None]))
     raw.sort(key=lambda c: c.start)
     merged: list[ClipPlan] = []
     for c in raw:
@@ -371,6 +417,8 @@ def plan_clips(session: Session, rec_start: dt.datetime | None, duration: float 
             last.end = max(last.end, c.end)
             last.kinds += c.kinds
             last.labels += c.labels
+            last.times += c.times
+            last.champs += c.champs
         else:
             merged.append(c)
     return merged

@@ -9,10 +9,11 @@ App desktop Windows (tema gelap modern, CustomTkinter) untuk memotong momen seru
 1. **Saat stream**: buka app, klik **Mulai Sesi**.
    - Tekan **F9** (bisa diganti) kapan saja untuk menandai momen. Tekan *setelah* momennya terjadi, app ambil 30 detik ke belakang.
    - Kill, double/triple/quadra/penta kill, first blood, steal Dragon/Baron, dan ace tim kamu **ditandai otomatis** dari API resmi game (Live Client Data API, `127.0.0.1:2999`). Ini API lokal bawaan game, bukan mod, jadi aman dipakai.
-2. **Setelah stream**: buka tab **Potong Klip**, pilih file rekaman OBS dan file sesi, lalu klik **Potong Klip**.
-   - *Cepat*: tanpa encode, hasilnya instan (awal klip bisa meleset 1-2 detik).
-   - *Akurat 16:9*: potongan tepat.
-   - *Vertikal 9:16*: 1080x1920 dengan latar blur, siap untuk TikTok/Shorts/Reels.
+2. **Setelah stream**: buka tab **Editor**, cek dan atur klipnya, lalu klik **Ekspor**.
+   - *Cepat*: tanpa encode, hasilnya instan, tanpa efek (awal klip bisa meleset 1-2 detik).
+   - *16:9*: 1920x1080, potongan tepat, semua efek terpakai.
+   - *9:16 Blur*: 1080x1920 dengan latar blur, siap untuk TikTok/Shorts/Reels.
+   - *9:16 Crop*: 1080x1920 penuh, kamu pilih bagian layar yang dipotong (kiri/tengah/kanan).
 
 Momen yang berdekatan otomatis digabung jadi satu klip (misal kill + doublekill + steal).
 
@@ -24,17 +25,28 @@ Momen yang berdekatan otomatis digabung jadi satu klip (misal kill + doublekill 
 **Update:** app mengecek versi baru saat dibuka. Kalau ada, muncul tombol **⬇ Update** di kanan atas; klik dan app membuka ulang dengan versi baru. Bisa juga lewat Pengaturan → Cek update.
 
 ## Rekam langsung dari app (tanpa OBS/Streamlabs)
-Nyalakan **Rekam langsung dari app** di tab Live (default sudah nyala). Saat klik **Mulai Sesi**, app merekam layar + suara game + mic. Saat **Stop Sesi**, rekaman disimpan ke `Videos\Nexus Cut` dan tab Potong Klip otomatis terisi, tinggal klik Potong.
+Nyalakan **Rekam langsung dari app** di tab Live (default sudah nyala). Saat klik **Mulai Sesi**, app merekam layar + suara game + mic. Saat **Stop Sesi**, rekaman disimpan ke `Videos\Nexus Cut` dan tab Editor otomatis terisi, tinggal atur dan klik Ekspor.
 
 - Video direkam pakai encoder GPU (NVIDIA / AMD / Intel) supaya ringan; kalau tidak ada, pakai CPU 30 fps.
 - Set LoL ke mode **Borderless** (Settings → Video → Window Mode) supaya layar pasti terekam.
 - Monitor yang direkam bisa dipilih di Pengaturan. Kalau game sudah terbuka saat Mulai Sesi, app otomatis memilih monitor tempat game berada.
-- Kalau rekaman layar sempat terputus (misal layar berganti mode saat game dibuka), app otomatis menyambung lagi dan menyimpan rekaman dalam beberapa bagian. Klip dari semua bagian tetap muncul di tab Potong Klip.
+- Kalau rekaman layar sempat terputus (misal layar berganti mode saat game dibuka), app otomatis menyambung lagi dan menyimpan rekaman dalam beberapa bagian. Klip dari semua bagian tetap muncul di tab Editor.
 
-## Cek & atur klip sebelum dipotong
-- Opsional (mati default): notifikasi kecil di pojok layar + bunyi setiap momen ditandai. Nyalakan di Pengaturan kalau mau.
-- Setelah Stop Sesi, tab **Potong Klip** menampilkan daftar klip. Klik klip untuk memutar preview (tanpa suara), centang/hapus centang untuk memilih, dan pakai tombol −1/+1 untuk menggeser awal dan akhir klip.
+## Editor
+Setelah Stop Sesi, tab **Editor** otomatis terisi daftar klip dari momen yang ditandai.
+
+- **Preview dengan suara**: klik klip untuk memutar. Preview sudah memakai efek dan format yang dipilih, jadi yang terlihat sama dengan hasil ekspor.
+- **Timeline**: bar atas = seluruh rekaman, bar bawah = klip yang dipilih. Drag ujung emas untuk mengubah awal/akhir klip, klik di dalam klip untuk lompat ke detik itu, scroll mouse untuk zoom. Tombol −1/+1 untuk geser per detik.
+- **Teks judul**: muncul otomatis di detik momen (misal "TRIPLE KILL!" dengan logonya). Teksnya bisa diganti per klip.
+- **Slow motion 0.5x** dan **zoom** di sekitar momen.
+- **Volume suara game dan mic** per klip. Rekaman dari Nexus Cut menyimpan suara game dan mic di jalur terpisah. Rekaman dari software lain cuma bisa diatur volume totalnya.
+- **Posisi crop 9:16**: geser ke kiri/kanan untuk memilih bagian layar di format 9:16 Crop.
+- **Watermark**: nama kamu (default PapahUke) + logo kecil di setiap klip.
+- **Montage**: nyalakan "Gabung jadi montage" untuk menyatukan semua klip yang dicentang jadi satu video, dengan transisi Fade, Hitam, Geser, atau Tanpa.
+- **Terapkan ke semua klip**: salin pengaturan efek klip ini ke klip lain.
+- **Ikon champion**: setiap momen menampilkan ikon champion terkait (korban kill/assist, pembunuh saat mati, atau champion kamu untuk multikill). Ikon diunduh otomatis dari Data Dragon (server resmi Riot) dan disimpan di folder `cache`. Bisa dimatikan di Pengaturan.
 - Di tab Studio, klik momen mana pun untuk langsung lompat ke klipnya.
+- Opsional (mati default): notifikasi kecil di pojok layar + bunyi setiap momen ditandai. Nyalakan di Pengaturan kalau mau.
 
 ## Rekaman dari software lain
 App ini memotong dari **rekaman lokal** di komputer, jadi rekaman harus dinyalakan saat live.
@@ -48,3 +60,6 @@ Kalau jam mulai tidak terdeteksi (misal video hasil download replay), isi "Rekam
 ## Catatan
 - Kalau hotkey F9 tidak jalan saat di dalam game, jalankan app sebagai Administrator.
 - File sesi tersimpan di folder `sesi/`, rekaman di `Videos\Nexus Cut`, klip di `Videos\Nexus Cut\Klip`.
+
+---
+Nexus Cut was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.

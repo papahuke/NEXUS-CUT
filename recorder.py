@@ -291,7 +291,9 @@ class ScreenRecorder:
                 self.proc.kill()
         self.proc = None
         self._stop_audio()
-        audios = [(t.path, t.start_time) for t in self.tracks if t.start_time]
+        # urutan: suara game dulu, lalu mic (editor membaca jalur 1 = game, 2 = mic)
+        audios = [(t.path, t.start_time) for t in sorted(self.tracks, key=lambda t: t.label != "game")
+                  if t.start_time]
         out = []
         for seg in getattr(self, "segments", []):
             final = seg["tmp"].replace(".video.mkv", ".mkv")
@@ -341,9 +343,13 @@ def mux(ffmpeg, video, video_start, audios, out, log=print) -> str | None:
     if n == 1:
         cmd += ["-map", "0:v", "-map", "1:a"]
     else:
-        ins = "".join(f"[{i + 1}:a]" for i in range(n))
-        cmd += ["-filter_complex", f"{ins}amix=inputs={n}:duration=longest:normalize=0[a]",
-                "-map", "0:v", "-map", "[a]"]
+        # jalur 0 = campuran (diputar pemutar biasa), jalur 1 = game, jalur 2 = mic (untuk editor)
+        cmd += ["-filter_complex",
+                "[1:a]asplit=2[g1][g2];[2:a]asplit=2[m1][m2];"
+                "[g1][m1]amix=inputs=2:duration=longest:normalize=0[mix]",
+                "-map", "0:v", "-map", "[mix]", "-map", "[g2]", "-map", "[m2]",
+                "-metadata:s:a:0", "title=Campuran", "-metadata:s:a:1", "title=Game",
+                "-metadata:s:a:2", "title=Mic"]
     cmd += ["-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", out]
     r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", **_no_window())
     if r.returncode != 0:
