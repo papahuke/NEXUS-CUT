@@ -9,3 +9,4 @@ dist/
 *.spec
 NexusCut.zip
 preview/
+cache/
