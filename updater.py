@@ -19,7 +19,7 @@ import zipfile
 
 APP_NAME = "Nexus Cut"
 AUTHOR = "PapahUke"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 UPDATE_REPO = ""          # contoh: "namakamu/nexus-cut" (diisi setelah repo dibuat)
 FFMPEG_URL = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
 UA = {"User-Agent": "NexusCut-updater"}
