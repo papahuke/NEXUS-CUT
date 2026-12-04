@@ -1,0 +1,11 @@
+__pycache__/
+config.json
+sesi/
+nexuscut.log*
+.deps_ok*
+ffmpeg.exe
+build/
+dist/
+*.spec
+NexusCut.zip
+preview/
